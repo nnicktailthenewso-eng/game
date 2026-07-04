@@ -1,0 +1,28 @@
+body{
+    margin:0;
+    overflow:hidden;
+    background:black;
+    color:white;
+    font-family:Arial;
+}
+
+#ui{
+    position:fixed;
+    top:10px;
+    left:10px;
+    z-index:1000;
+}
+
+#ui h2,
+#ui h3{
+    margin:5px 0;
+}
+
+.player{
+    position:absolute;
+    width:20px;
+    height:20px;
+    border-radius:50%;
+    background:red;
+    pointer-events:none;
+}

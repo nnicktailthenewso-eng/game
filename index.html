@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>PNG Evade Online</title>
+
+<script src="/socket.io/socket.io.js"></script>
+
+<style>
+
+body{
+    margin:0;
+    overflow:hidden;
+    background:black;
+    cursor:crosshair;
+}
+
+.enemy{
+    position:absolute;
+    width:100px;
+    height:100px;
+    pointer-events:none;
+}
+
+.remotePlayer{
+    position:absolute;
+    width:20px;
+    height:20px;
+    background:lime;
+    border-radius:50%;
+    pointer-events:none;
+    z-index:999;
+}
+
+#ui{
+    position:fixed;
+    top:10px;
+    left:10px;
+    color:white;
+    font-size:24px;
+    font-family:Arial;
+    z-index:1000;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+เซ็ต: <span id="cycle">1</span><br>
+รอบ: <span id="round">1</span><br>
+สถานะ: <span id="status">พัก</span><br>
+เวลา: <span id="timer">15</span>
+</div>
+
+<script>
+
+const socket = io();
+const players = {};
+
+let mouseX = window.innerWidth/2;
+let mouseY = window.innerHeight/2;
+
+document.addEventListener("mousemove",(e)=>{
+
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+
+    socket.emit("mouseMove",{
+        x:mouseX,
+        y:mouseY
+    });
+
+});
+
+socket.on("playerMove",(data)=>{
+
+    if(!players[data.id]){
+
+        const player = document.createElement("div");
+
+        player.className = "remotePlayer";
+
+        document.body.appendChild(player);
+
+        players[data.id] = player;
+    }
+
+    players[data.id].style.left =
+        data.x + "px";
+
+    players[data.id].style.top =
+        data.y + "px";
+
+});
+
+socket.on("removePlayer",(id)=>{
+
+    if(players[id]){
+        players[id].remove();
+        delete players[id];
+    }
+
+});
+
+let enemies = [];
+
+let cycle = 1;
+let round = 1;
+
+let breakTime = 10;
+let roundTime = 60;
+
+let isBreak = true;
+
+let enemySpeed = 2;
+
+const normalImages = [
+    "me1.jpg",
+    "me2.jpg",
+    "me3.jpg",
+    "me4.jpg",
+    "me5.png"
+];
+
+const specialImages = [
+    "me6.png",
+    "me7.png",
+    "Murasama.GIF"
+];
+
+function randomImage(list){
+    return list[
+        Math.floor(Math.random()*list.length)
+    ];
+}
+
+function createEnemy(image){
+
+    let img = document.createElement("img");
+
+    img.src = image;
+    img.className = "enemy";
+
+    document.body.appendChild(img);
+
+    enemies.push({
+        element:img,
+        x:Math.random()*window.innerWidth,
+        y:Math.random()*window.innerHeight,
+        speed:enemySpeed
+    });
+
+}
+
+function clearEnemies(){
+    enemies.forEach(e=>e.element.remove());
+    enemies = [];
+}
+
+function startRound(){
+
+    clearEnemies();
+
+    enemySpeed = 2 + ((cycle-1)*0.5);
+
+    let amount = cycle + round;
+
+    for(let i=0;i<amount;i++){
+
+        let image =
+            round === 3
+            ? randomImage(specialImages)
+            : randomImage(normalImages);
+
+        createEnemy(image);
+    }
+
+    if(round === 3){
+        specialRound();
+    }
+
+}
+
+function specialRound(){
+
+    let event =
+        Math.floor(Math.random()*3);
+
+    if(event === 0){
+        enemies.forEach(e=>{
+            e.speed *= 2;
+        });
+        alert("⭐ รอบพิเศษ: PNG เร็วขึ้น!");
+    }
+
+    if(event === 1){
+        for(let i=0;i<5;i++){
+            createEnemy(
+                randomImage(specialImages)
+            );
+        }
+        alert("⭐ รอบพิเศษ: PNG เพิ่มจำนวน!");
+    }
+
+    if(event === 2){
+        enemies.forEach(e=>{
+            e.element.style.width = "170px";
+            e.element.style.height = "170px";
+        });
+        alert("⭐ รอบพิเศษ: PNG ใหญ่ขึ้น!");
+    }
+
+}
+
+function gameLoop(){
+
+    if(!isBreak){
+
+        enemies.forEach(enemy=>{
+
+            let dx = mouseX - enemy.x;
+            let dy = mouseY - enemy.y;
+
+            let distance =
+                Math.sqrt(dx*dx + dy*dy);
+
+            if(distance > 0){
+
+                enemy.x +=
+                    (dx/distance) * enemy.speed;
+
+                enemy.y +=
+                    (dy/distance) * enemy.speed;
+
+            }
+
+            enemy.element.style.left =
+                enemy.x + "px";
+
+            enemy.element.style.top =
+                enemy.y + "px";
+
+            if(distance < 50){
+
+                alert(
+                    "GAME OVER\n" +
+                    "คุณผ่านเซ็ต " +
+                    cycle +
+                    " รอบ " +
+                    round
+                );
+
+                location.reload();
+            }
+
+        });
+
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+
+setInterval(()=>{
+
+    if(isBreak){
+
+        document.getElementById(
+            "status"
+        ).textContent = "พัก";
+
+        breakTime--;
+
+        document.getElementById(
+            "timer"
+        ).textContent = breakTime;
+
+        if(breakTime <= 0){
+
+            isBreak = false;
+
+            roundTime = 60;
+
+            startRound();
+
+        }
+
+    }
+    else{
+
+        document.getElementById(
+            "status"
+        ).textContent = "เล่น";
+
+        roundTime--;
+
+        document.getElementById(
+            "timer"
+        ).textContent = roundTime;
+
+        if(roundTime <= 0){
+
+            isBreak = true;
+
+            breakTime = 10;
+
+            round++;
+
+            if(round > 3){
+                round = 1;
+                cycle++;
+            }
+
+            document.getElementById(
+                "round"
+            ).textContent = round;
+
+            document.getElementById(
+                "cycle"
+            ).textContent = cycle;
+
+        }
+
+    }
+
+},1000);
+
+</script>
+
+</body>
+</html>
